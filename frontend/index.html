@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DNTech Analytics</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0f14;
+    --bg2: #13161e;
+    --bg3: #1a1d27;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #e8eaf0;
+    --text2: #8b90a0;
+    --text3: #5a5f72;
+    --accent: #3b82f6;
+    --accent2: #2563eb;
+    --green: #10b981;
+    --red: #ef4444;
+    --amber: #f59e0b;
+    --purple: #8b5cf6;
+    --r: 10px;
+    --r-sm: 6px;
+  }
+
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.5; min-height: 100vh; }
+
+  /* ── Auth ── */
+  #auth-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1.5rem; background: radial-gradient(ellipse at 50% 0%, rgba(59,130,246,0.12) 0%, transparent 60%); }
+  .auth-card { background: var(--bg2); border: 1px solid var(--border2); border-radius: 16px; padding: 2.5rem; width: 100%; max-width: 380px; }
+  .auth-logo { display: flex; align-items: center; gap: 10px; margin-bottom: 2rem; }
+  .logo-icon { width: 36px; height: 36px; background: var(--accent); border-radius: 9px; display: flex; align-items: center; justify-content: center; }
+  .logo-icon svg { width: 18px; height: 18px; fill: #fff; }
+  .auth-brand { font-size: 16px; font-weight: 600; color: var(--text); }
+  .auth-brand span { color: var(--text2); font-weight: 400; font-size: 13px; display: block; }
+  .auth-h { font-size: 22px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+  .auth-sub { font-size: 13px; color: var(--text2); margin-bottom: 1.75rem; }
+  .field { margin-bottom: 1rem; }
+  .field label { font-size: 12px; color: var(--text2); display: block; margin-bottom: 5px; font-weight: 500; letter-spacing: .02em; }
+  .field input { width: 100%; padding: 10px 13px; background: var(--bg3); border: 1px solid var(--border2); border-radius: var(--r-sm); color: var(--text); font-size: 14px; outline: none; transition: border-color .15s; }
+  .field input:focus { border-color: var(--accent); }
+  .btn { width: 100%; padding: 11px; background: var(--accent); color: #fff; border: none; border-radius: var(--r-sm); font-size: 14px; font-weight: 600; cursor: pointer; transition: background .15s, transform .1s; margin-top: 6px; }
+  .btn:hover { background: var(--accent2); }
+  .btn:active { transform: scale(.99); }
+  .btn:disabled { opacity: .6; cursor: not-allowed; }
+  .auth-err { font-size: 12px; color: var(--red); margin-top: 10px; min-height: 18px; }
+  .auth-note { text-align: center; font-size: 11px; color: var(--text3); margin-top: 1.25rem; }
+
+  /* ── Dashboard ── */
+  #dash-screen { display: none; }
+
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 14px 24px; border-bottom: 1px solid var(--border); background: var(--bg2); position: sticky; top: 0; z-index: 100; }
+  .topbar-left { display: flex; align-items: center; gap: 12px; }
+  .topbar-brand { font-size: 15px; font-weight: 600; }
+  .topbar-brand span { font-size: 12px; color: var(--text2); font-weight: 400; display: block; line-height: 1.2; }
+  .topbar-right { display: flex; align-items: center; gap: 10px; }
+
+  .period-group { display: flex; background: var(--bg3); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 3px; gap: 2px; }
+  .period-btn { padding: 5px 13px; font-size: 12px; border: none; background: transparent; color: var(--text2); border-radius: 4px; cursor: pointer; font-weight: 500; transition: all .15s; }
+  .period-btn.active { background: var(--bg2); color: var(--text); border: 1px solid var(--border2); }
+
+  .sync-btn { display: flex; align-items: center; gap: 6px; padding: 7px 13px; background: transparent; border: 1px solid var(--border2); border-radius: var(--r-sm); color: var(--text2); font-size: 12px; cursor: pointer; transition: all .15s; }
+  .sync-btn:hover { color: var(--text); border-color: var(--accent); }
+  .sync-btn svg { width: 13px; height: 13px; fill: currentColor; }
+  .sync-btn.spinning svg { animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .avatar-btn { width: 32px; height: 32px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; cursor: pointer; border: none; color: #fff; position: relative; }
+  .avatar-menu { display: none; position: absolute; right: 0; top: calc(100% + 8px); background: var(--bg2); border: 1px solid var(--border2); border-radius: var(--r); padding: 6px; min-width: 160px; box-shadow: 0 8px 32px rgba(0,0,0,.4); z-index: 200; }
+  .avatar-menu.open { display: block; }
+  .avatar-menu button { display: block; width: 100%; text-align: left; padding: 8px 12px; background: none; border: none; color: var(--text2); font-size: 13px; cursor: pointer; border-radius: 6px; }
+  .avatar-menu button:hover { background: var(--bg3); color: var(--text); }
+
+  .content { padding: 24px; max-width: 1280px; margin: 0 auto; }
+
+  /* Status bar */
+  .status-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  .status-left { font-size: 20px; font-weight: 600; }
+  .status-left span { font-size: 13px; color: var(--text2); font-weight: 400; display: block; }
+  .last-sync { font-size: 12px; color: var(--text3); }
+
+  /* Metric cards */
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+  .mcard { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r); padding: 16px 18px; position: relative; overflow: hidden; transition: border-color .2s; }
+  .mcard:hover { border-color: var(--border2); }
+  .mcard-accent { position: absolute; top: 0; left: 0; right: 0; height: 2px; }
+  .mcard-label { font-size: 11px; color: var(--text2); font-weight: 500; letter-spacing: .04em; text-transform: uppercase; margin-bottom: 8px; display: flex; align-items: center; gap: 5px; }
+  .mcard-val { font-size: 26px; font-weight: 700; color: var(--text); letter-spacing: -.02em; }
+  .mcard-delta { font-size: 12px; color: var(--text2); margin-top: 4px; }
+  .mcard-delta.up { color: var(--green); }
+  .mcard-delta.down { color: var(--red); }
+  .skeleton { background: linear-gradient(90deg, var(--bg3) 25%, var(--bg2) 50%, var(--bg3) 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; border-radius: 4px; }
+  @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+  .sk-val { height: 32px; width: 80px; margin: 8px 0 4px; }
+  .sk-label { height: 12px; width: 60px; }
+
+  /* Main grid */
+  .main-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .panel { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r); padding: 18px 20px; }
+  .panel-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 16px; }
+  .panel-title { font-size: 14px; font-weight: 600; color: var(--text); }
+  .panel-sub { font-size: 12px; color: var(--text2); margin-top: 2px; }
+  .panel-badge { font-size: 11px; padding: 3px 8px; border-radius: 20px; font-weight: 500; }
+  .badge-green { background: rgba(16,185,129,.15); color: #10b981; }
+  .badge-amber { background: rgba(245,158,11,.15); color: #f59e0b; }
+
+  /* Chart */
+  .chart-wrap { position: relative; height: 200px; }
+
+  /* App breakdown */
+  .app-row { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--border); }
+  .app-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .app-icon { width: 38px; height: 38px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+  .app-name { font-size: 13px; font-weight: 600; color: var(--text); }
+  .app-pkg { font-size: 10px; color: var(--text3); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+  .app-bar-wrap { height: 4px; background: var(--bg3); border-radius: 2px; margin-top: 6px; }
+  .app-bar { height: 100%; border-radius: 2px; transition: width .6s ease; }
+  .app-earn { font-size: 16px; font-weight: 700; color: var(--text); text-align: right; }
+  .app-ecpm { font-size: 11px; color: var(--text2); text-align: right; margin-top: 2px; }
+  .app-share { font-size: 10px; color: var(--text3); text-align: right; }
+
+  /* Insights */
+  .insight-item { display: flex; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--border); }
+  .insight-item:last-child { border-bottom: none; padding-bottom: 0; }
+  .insight-dot { width: 28px; height: 28px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0; margin-top: 1px; }
+  .insight-badge { font-size: 9px; font-weight: 700; letter-spacing: .05em; padding: 2px 5px; border-radius: 3px; display: inline-block; margin-bottom: 3px; }
+  .ib-high { background: rgba(239,68,68,.15); color: #ef4444; }
+  .ib-med { background: rgba(245,158,11,.15); color: #f59e0b; }
+  .ib-low { background: rgba(16,185,129,.15); color: #10b981; }
+  .insight-title { font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
+  .insight-desc { font-size: 11px; color: var(--text2); line-height: 1.55; }
+
+  /* Error banner */
+  .err-banner { background: rgba(239,68,68,.1); border: 1px solid rgba(239,68,68,.2); border-radius: var(--r-sm); padding: 12px 16px; font-size: 13px; color: #fca5a5; margin-bottom: 16px; display: none; }
+
+  /* Bottom footer */
+  .footer { text-align: center; font-size: 11px; color: var(--text3); padding: 20px; }
+
+  @media (max-width: 900px) {
+    .metrics { grid-template-columns: repeat(2, 1fr); }
+    .main-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 500px) {
+    .metrics { grid-template-columns: 1fr 1fr; }
+    .content { padding: 16px; }
+    .topbar { padding: 12px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ─── Auth Screen ─────────────────────────────────────────────────── -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM17.5 14l4 7h-8z"/></svg>
+      </div>
+      <div class="auth-brand">DNTech Analytics <span>Powered by CAS.AI</span></div>
+    </div>
+    <div class="auth-h">Sign in</div>
+    <div class="auth-sub">Use your CAS.AI email and password.</div>
+
+    <div class="field"><label>CAS.AI Email</label><input id="a-email" type="email" placeholder="you@example.com" autocomplete="email"></div>
+    <div class="field"><label>CAS.AI Password</label><input id="a-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
+
+    <div class="field" style="margin-bottom:0">
+      <label>Backend URL</label>
+      <input id="a-backend" type="url" placeholder="https://cas-sync-backend.onrender.com" value="">
+    </div>
+
+    <button class="btn" id="a-btn" onclick="doLogin()">Sign in & sync data</button>
+    <div class="auth-err" id="a-err"></div>
+    <div class="auth-note">Your credentials go directly to your backend proxy — never stored here.</div>
+  </div>
+</div>
+
+<!-- ─── Dashboard Screen ───────────────────────────────────────────── -->
+<div id="dash-screen">
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="logo-icon" style="width:32px;height:32px;border-radius:8px">
+        <svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:#fff"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM17.5 14l4 7h-8z"/></svg>
+      </div>
+      <div class="topbar-brand">DNTech Analytics <span id="tb-period">Last 30 days · CAS.AI</span></div>
+    </div>
+    <div class="topbar-right">
+      <div class="period-group">
+        <button class="period-btn" data-d="7">7d</button>
+        <button class="period-btn active" data-d="30">30d</button>
+        <button class="period-btn" data-d="90">90d</button>
+      </div>
+      <button class="sync-btn" id="sync-btn" onclick="syncData()">
+        <svg viewBox="0 0 24 24"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+        Sync now
+      </button>
+      <div style="position:relative">
+        <button class="avatar-btn" id="av-btn" onclick="toggleMenu()">DA</button>
+        <div class="avatar-menu" id="av-menu">
+          <button onclick="doLogout()">Sign out</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="content">
+    <div class="err-banner" id="err-banner"></div>
+
+    <div class="status-bar">
+      <div class="status-left">
+        Revenue Overview
+        <span id="status-sub">Loading...</span>
+      </div>
+      <div class="last-sync" id="last-sync">–</div>
+    </div>
+
+    <!-- Metric cards -->
+    <div class="metrics" id="metrics">
+      <div class="mcard"><div class="mcard-accent" style="background:var(--accent)"></div><div class="mcard-label">Est. Revenue</div><div class="skeleton sk-val"></div><div class="skeleton sk-label" style="margin-top:6px"></div></div>
+      <div class="mcard"><div class="mcard-accent" style="background:var(--green)"></div><div class="mcard-label">Impressions</div><div class="skeleton sk-val"></div><div class="skeleton sk-label" style="margin-top:6px"></div></div>
+      <div class="mcard"><div class="mcard-accent" style="background:var(--purple)"></div><div class="mcard-label">eCPM avg</div><div class="skeleton sk-val"></div><div class="skeleton sk-label" style="margin-top:6px"></div></div>
+      <div class="mcard"><div class="mcard-accent" style="background:var(--amber)"></div><div class="mcard-label">Fill Rate</div><div class="skeleton sk-val"></div><div class="skeleton sk-label" style="margin-top:6px"></div></div>
+    </div>
+
+    <!-- Main grid -->
+    <div class="main-grid">
+      <!-- Chart panel -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">Revenue trend</div>
+            <div class="panel-sub" id="chart-sub">Daily eCPM</div>
+          </div>
+          <span class="panel-badge badge-green" id="chart-badge">–</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chart" role="img" aria-label="Daily revenue trend chart"></canvas>
+        </div>
+      </div>
+
+      <!-- Insights -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">Focus areas</div>
+            <div class="panel-sub">What to improve next</div>
+          </div>
+        </div>
+        <div id="insights-list"></div>
+      </div>
+    </div>
+
+    <!-- App breakdown -->
+    <div class="panel">
+      <div class="panel-header">
+        <div>
+          <div class="panel-title">App breakdown</div>
+          <div class="panel-sub">Revenue share and eCPM per app</div>
+        </div>
+        <span class="panel-badge badge-amber" id="app-count-badge">– apps</span>
+      </div>
+      <div id="apps-list">
+        <div style="text-align:center;padding:2rem;color:var(--text2);font-size:13px">Loading app data...</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">DNTech Analytics · Data from CAS.AI Mediation · For personal use</div>
+</div>
+
+<script>
+// ─── State ────────────────────────────────────────────────────────────────────
+let SESSION = null;
+let BACKEND = '';
+let PERIOD = 30;
+let chartInst = null;
+let lastData = null;
+
+// ─── Auth ─────────────────────────────────────────────────────────────────────
+async function doLogin() {
+  const email = document.getElementById('a-email').value.trim();
+  const pass  = document.getElementById('a-pass').value;
+  const backend = document.getElementById('a-backend').value.trim().replace(/\/$/, '');
+  const err = document.getElementById('a-err');
+  const btn = document.getElementById('a-btn');
+
+  err.textContent = '';
+  if (!email || !pass) return err.textContent = 'Email and password are required.';
+  if (!backend) return err.textContent = 'Please enter your backend URL (deployed on Render).';
+
+  btn.disabled = true;
+  btn.textContent = 'Signing in...';
+
+  try {
+    const res = await fetch(`${backend}/api/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: pass })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || 'Login failed');
+
+    SESSION = data.session;
+    BACKEND = backend;
+    localStorage.setItem('cas_session', SESSION);
+    localStorage.setItem('cas_backend', BACKEND);
+
+    document.getElementById('auth-screen').style.display = 'none';
+    document.getElementById('dash-screen').style.display = 'block';
+    syncData();
+  } catch (e) {
+    err.textContent = e.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Sign in & sync data';
+  }
+}
+
+document.getElementById('a-pass').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+
+function doLogout() {
+  SESSION = null;
+  localStorage.removeItem('cas_session');
+  localStorage.removeItem('cas_backend');
+  document.getElementById('dash-screen').style.display = 'none';
+  document.getElementById('auth-screen').style.display = 'flex';
+}
+
+function toggleMenu() {
+  document.getElementById('av-menu').classList.toggle('open');
+}
+document.addEventListener('click', e => {
+  if (!document.getElementById('av-btn').contains(e.target))
+    document.getElementById('av-menu').classList.remove('open');
+});
+
+// Restore session on load
+(function() {
+  const s = localStorage.getItem('cas_session');
+  const b = localStorage.getItem('cas_backend');
+  if (s && b) {
+    SESSION = s; BACKEND = b;
+    document.getElementById('auth-screen').style.display = 'none';
+    document.getElementById('dash-screen').style.display = 'block';
+    syncData();
+  }
+})();
+
+// ─── Period selector ──────────────────────────────────────────────────────────
+document.querySelectorAll('.period-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    PERIOD = parseInt(btn.dataset.d);
+    document.getElementById('tb-period').textContent = `Last ${PERIOD} days · CAS.AI`;
+    syncData();
+  });
+});
+
+// ─── Sync ─────────────────────────────────────────────────────────────────────
+async function syncData() {
+  if (!SESSION || !BACKEND) return;
+  const syncBtn = document.getElementById('sync-btn');
+  syncBtn.classList.add('spinning');
+  hideError();
+
+  try {
+    const [mediationRes, chartRes] = await Promise.all([
+      fetch(`${BACKEND}/api/mediation?days=${PERIOD}`, { headers: { 'x-cas-session': SESSION } }),
+      fetch(`${BACKEND}/api/mediation/chart?days=${PERIOD}`, { headers: { 'x-cas-session': SESSION } })
+    ]);
+
+    if (mediationRes.status === 401) { doLogout(); return; }
+
+    const medData = await mediationRes.json();
+    const chartData = await chartRes.json();
+
+    if (!medData.ok) throw new Error(medData.error);
+
+    lastData = medData;
+    renderMetrics(medData.stats);
+    renderApps(medData.apps);
+    renderInsights(medData.stats, medData.apps);
+    if (chartData.ok) renderChart(chartData.series);
+
+    document.getElementById('status-sub').textContent =
+      `${medData.apps?.length ?? 0} apps · Last ${PERIOD} days`;
+    document.getElementById('last-sync').textContent =
+      'Last synced: ' + new Date().toLocaleTimeString();
+  } catch (e) {
+    showError('Sync failed: ' + e.message + ' — Check your backend URL and Render deployment.');
+  } finally {
+    syncBtn.classList.remove('spinning');
+  }
+}
+
+// ─── Render helpers ───────────────────────────────────────────────────────────
+function fmt$(v) { return '$' + (+v || 0).toFixed(2); }
+function fmtN(v) { return (+v || 0).toLocaleString(); }
+
+function renderMetrics(s) {
+  const fill = s.fillRate != null ? s.fillRate.toFixed(1) + '%' : 'N/A';
+  document.getElementById('metrics').innerHTML = `
+    <div class="mcard">
+      <div class="mcard-accent" style="background:var(--accent)"></div>
+      <div class="mcard-label">Est. Revenue</div>
+      <div class="mcard-val">${fmt$(s.revenue)}</div>
+      <div class="mcard-delta">${PERIOD}-day total</div>
+    </div>
+    <div class="mcard">
+      <div class="mcard-accent" style="background:var(--green)"></div>
+      <div class="mcard-label">Impressions</div>
+      <div class="mcard-val">${fmtN(s.impressions)}</div>
+      <div class="mcard-delta">Total ad views</div>
+    </div>
+    <div class="mcard">
+      <div class="mcard-accent" style="background:var(--purple)"></div>
+      <div class="mcard-label">eCPM avg</div>
+      <div class="mcard-val">${fmt$(s.ecpm)}</div>
+      <div class="mcard-delta">Blended rate</div>
+    </div>
+    <div class="mcard">
+      <div class="mcard-accent" style="background:var(--amber)"></div>
+      <div class="mcard-label">Fill Rate</div>
+      <div class="mcard-val">${fill}</div>
+      <div class="mcard-delta ${s.fillRate >= 90 ? 'up' : 'down'}">${s.fillRate >= 90 ? '✓ Healthy' : '↓ Room to improve'}</div>
+    </div>
+  `;
+}
+
+const APP_COLORS = ['#3b82f6','#10b981','#8b5cf6','#f59e0b','#ef4444'];
+const APP_ICONS  = ['🎬','📚','🎮','📱','⚡'];
+
+function renderApps(apps) {
+  if (!apps || !apps.length) {
+    document.getElementById('apps-list').innerHTML = '<div style="text-align:center;padding:2rem;color:var(--text2);font-size:13px">No app data available.</div>';
+    return;
+  }
+  document.getElementById('app-count-badge').textContent = apps.length + ' app' + (apps.length > 1 ? 's' : '');
+  const total = apps.reduce((s, a) => s + (+a.earnings || 0), 0);
+
+  document.getElementById('apps-list').innerHTML = apps.map((a, i) => {
+    const share = total > 0 ? ((+a.earnings / total) * 100).toFixed(0) : 0;
+    const color = APP_COLORS[i % APP_COLORS.length];
+    const icon  = APP_ICONS[i % APP_ICONS.length];
+    return `
+      <div class="app-row">
+        <div class="app-icon" style="background:${color}22">${icon}</div>
+        <div style="flex:1;min-width:0">
+          <div class="app-name">${a.name || 'App'}</div>
+          <div class="app-pkg">${a.packageId || ''}</div>
+          <div class="app-bar-wrap"><div class="app-bar" style="width:${share}%;background:${color}"></div></div>
+        </div>
+        <div style="text-align:right;flex-shrink:0;margin-left:12px">
+          <div class="app-earn">${fmt$(a.earnings)}</div>
+          <div class="app-ecpm">eCPM ${fmt$(a.ecpm)} · ${fmtN(a.impressions)} impr.</div>
+          <div class="app-share">${share}% of revenue</div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function renderInsights(stats, apps) {
+  const insights = [];
+  const sorted = [...(apps || [])].sort((a, b) => b.earnings - a.earnings);
+  const top = sorted[0];
+  const bottom = sorted[sorted.length - 1];
+  const total = apps.reduce((s, a) => s + (+a.earnings || 0), 0);
+
+  if (top && total > 0) {
+    const pct = ((top.earnings / total) * 100).toFixed(0);
+    insights.push({ level: 'high', icon: '🎬', title: `Scale ${top.name} — it's ${pct}% of revenue`, desc: `At eCPM $${(+top.ecpm).toFixed(2)}, this is your strongest performer. Adding rewarded video or increasing interstitial frequency could grow earnings 20–30%.` });
+  }
+
+  if (bottom && apps.length > 1 && bottom.ecpm < top?.ecpm * 0.6) {
+    insights.push({ level: 'high', icon: '⚠️', title: `${bottom.name} eCPM is underperforming`, desc: `At $${(+bottom.ecpm).toFixed(2)} eCPM vs $${(+top.ecpm).toFixed(2)} for ${top.name} — that's a ${(((top.ecpm - bottom.ecpm)/top.ecpm)*100).toFixed(0)}% gap. Try switching ad formats or testing different networks.` });
+  }
+
+  if (stats.fillRate != null && stats.fillRate < 92) {
+    const gap = (100 - stats.fillRate).toFixed(1);
+    insights.push({ level: 'med', icon: '📉', title: `${gap}% fill rate gap — fix your waterfall`, desc: `Your current fill rate of ${stats.fillRate.toFixed(1)}% means ${gap}% of ad requests return empty. Reorder your network waterfall or add a floor price to plug the leak.` });
+  }
+
+  if (apps.length < 3) {
+    insights.push({ level: 'med', icon: '💡', title: 'Add a 3rd app to reduce concentration risk', desc: `${apps.length === 1 ? 'One app' : 'Two apps'} is vulnerable. A utility or productivity app would diversify your revenue and protect against algorithm or policy changes.` });
+  }
+
+  insights.push({ level: 'low', icon: '🔁', title: 'Experiment with rewarded video', desc: 'Rewarded video typically yields 3–5x higher eCPM than banners. If not already implemented, it\'s the single highest ROI ad format to add.' });
+
+  const badgeClass = { high: 'ib-high', med: 'ib-med', low: 'ib-low' };
+  const badgeText  = { high: 'HIGH', med: 'MEDIUM', low: 'LOW' };
+
+  document.getElementById('insights-list').innerHTML = insights.slice(0, 5).map(i => `
+    <div class="insight-item">
+      <div class="insight-dot" style="background:var(--bg3)">${i.icon}</div>
+      <div>
+        <div><span class="insight-badge ${badgeClass[i.level]}">${badgeText[i.level]}</span></div>
+        <div class="insight-title">${i.title}</div>
+        <div class="insight-desc">${i.desc}</div>
+      </div>
+    </div>`).join('');
+}
+
+function renderChart(series) {
+  if (!series || !series.length) return;
+
+  const labels = series.map(d => {
+    const date = new Date(d.date);
+    return isNaN(date) ? d.date : date.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' });
+  });
+  const ecpmVals = series.map(d => +(+d.ecpm).toFixed(3));
+  const revVals  = series.map(d => +(+d.revenue).toFixed(3));
+
+  const peak = Math.max(...ecpmVals);
+  const avg  = (ecpmVals.reduce((a, b) => a + b, 0) / ecpmVals.length).toFixed(2);
+  document.getElementById('chart-badge').textContent = 'Peak $' + peak.toFixed(2);
+  document.getElementById('chart-sub').textContent   = `Daily eCPM · avg $${avg}`;
+
+  if (chartInst) chartInst.destroy();
+  chartInst = new Chart(document.getElementById('chart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'eCPM ($)',
+          data: ecpmVals,
+          borderColor: '#3b82f6',
+          backgroundColor: 'rgba(59,130,246,0.08)',
+          borderWidth: 1.5,
+          pointRadius: 0,
+          tension: 0.4,
+          fill: true,
+          yAxisID: 'y'
+        },
+        {
+          label: 'Revenue ($)',
+          data: revVals,
+          borderColor: '#10b981',
+          backgroundColor: 'transparent',
+          borderWidth: 1,
+          borderDash: [4, 3],
+          pointRadius: 0,
+          tension: 0.4,
+          fill: false,
+          yAxisID: 'y2'
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#1a1d27',
+          borderColor: 'rgba(255,255,255,0.1)',
+          borderWidth: 1,
+          titleColor: '#8b90a0',
+          bodyColor: '#e8eaf0',
+          callbacks: {
+            label: ctx => ctx.dataset.label + ': $' + ctx.parsed.y.toFixed(2)
+          }
+        }
+      },
+      scales: {
+        x: { ticks: { color: '#5a5f72', font: { size: 10 }, maxTicksLimit: 10 }, grid: { display: false }, border: { display: false } },
+        y: { ticks: { color: '#5a5f72', font: { size: 10 }, callback: v => '$' + v.toFixed(2) }, grid: { color: 'rgba(255,255,255,0.04)' }, border: { display: false } },
+        y2: { position: 'right', ticks: { color: '#10b981', font: { size: 10 }, callback: v => '$' + v.toFixed(2) }, grid: { display: false }, border: { display: false } }
+      }
+    }
+  });
+}
+
+function showError(msg) {
+  const b = document.getElementById('err-banner');
+  b.textContent = '⚠ ' + msg;
+  b.style.display = 'block';
+}
+function hideError() {
+  document.getElementById('err-banner').style.display = 'none';
+}
+</script>
+</body>
+</html>
